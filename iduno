@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Red Spider Lily Particle Animation</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Konfigurasi partikel bunga
+const particles = [];
+const stamens = [];
+
+class Flower {
+    constructor(x, y, scale, alpha) {
+        this.x = x;
+        this.y = y;
+        this.scale = scale;
+        this.alpha = alpha;
+        this.swayOffset = Math.random() * Math.PI * 2;
+        this.createParticles();
+    }
+
+    createParticles() {
+        // Batang bunga (hijau berbintik)
+        const stemHeight = 260 * this.scale;
+        for (let i = 0; i < 180 * this.scale; i++) {
+            const progress = i / (180 * this.scale);
+            particles.push({
+                flower: this,
+                ox: (Math.random() - 0.5) * 6 * this.scale,
+                oy: progress * stemHeight,
+                color: Math.random() > 0.3 ? `rgba(45, 110, 45, ${this.alpha})` : `rgba(120, 180, 60, ${this.alpha})`,
+                size: (Math.random() * 1.5 + 0.5) * this.scale,
+                isHead: false
+            });
+        }
+
+        // Kelopak bunga melengkung (6 kelopak utama)
+        const numPetals = 6;
+        for (let p = 0; p < numPetals; p++) {
+            const baseAngle = (p / numPetals) * Math.PI * 2;
+            for (let i = 0; i < 220 * this.scale; i++) {
+                const t = i / (220 * this.scale);
+                const radius = t * 75 * this.scale;
+                // Lengkungan kelopak khas spider lily
+                const curl = Math.sin(t * Math.PI) * 35 * this.scale;
+                const wave = Math.sin(t * 12) * 6 * this.scale;
+                const spread = (Math.random() - 0.5) * 18 * Math.sin(t * Math.PI) * this.scale;
+
+                const angle = baseAngle + (wave / 100);
+                const px = Math.cos(angle) * radius + Math.cos(angle + Math.PI / 2) * spread;
+                const py = Math.sin(angle) * (radius * 0.55) - curl + Math.sin(angle + Math.PI / 2) * spread;
+
+                particles.push({
+                    flower: this,
+                    ox: px,
+                    oy: py,
+                    color: Math.random() > 0.15 ? `rgba(255, 15, 35, ${this.alpha})` : `rgba(255, 90, 90, ${this.alpha})`,
+                    size: (Math.random() * 1.6 + 0.6) * this.scale,
+                    isHead: true
+                });
+            }
+        }
+
+        // Benang sari panjang menjulur ke atas (Stamens)
+        const numStamens = 18;
+        for (let s = 0; s < numStamens; s++) {
+            const angle = ((s / numStamens) - 0.5) * Math.PI * 0.95 - Math.PI / 2;
+            const length = (140 + Math.random() * 110) * this.scale;
+            const curveDir = (Math.random() - 0.5) * 90 * this.scale;
+
+            stamens.push({
+                flower: this,
+                angle: angle,
+                length: length,
+                curveDir: curveDir,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+    }
+}
+
+// Membuat bunga latar belakang (kecil & redup) dan bunga utama (besar & terang)
+const flowers = [];
+// Bunga-bunga latar belakang
+for (let i = 0; i < 14; i++) {
+    const fx = (Math.random() * 0.9 + 0.05) * width;
+    const fy = height * (0.55 + Math.random() * 0.35);
+    const fscale = 0.35 + Math.random() * 0.35;
+    flowers.push(new Flower(fx, fy, fscale, 0.45));
+}
+// Bunga utama di tengah depan
+flowers.push(new Flower(width * 0.5, height * 0.52, 1.15, 0.95));
+
+// Debu cahaya melayang di latar belakang
+const dust = Array.from({ length: 80 }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: -Math.random() * 0.4 - 0.1,
+    size: Math.random() * 1.8 + 0.5
+}));
+
+let time = 0;
+function animate() {
+    time += 0.02;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'; // Efek jejak cahaya halus
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.globalCompositeOperation = 'lighter'; // Efek menyala (glow)
+
+    // Gambar debu partikel melayang
+    dust.forEach(d => {
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.y < 0) d.y = height;
+        if (d.x < 0) d.x = width;
+        if (d.x > width) d.x = 0;
+
+        ctx.fillStyle = 'rgba(255, 80, 60, 0.5)';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Gambar partikel batang & kelopak bunga
+    particles.forEach(p => {
+        const sway = p.isHead ? Math.sin(time + p.flower.swayOffset) * 6 * p.flower.scale : 0;
+        const x = p.flower.x + p.ox + sway;
+        const y = p.flower.y + p.oy;
+
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x, y, p.size, p.size);
+    });
+
+    // Gambar benang sari menjulur + ujung kuning menyala
+    stamens.forEach(st => {
+        const sway = Math.sin(time + st.flower.swayOffset) * 6 * st.flower.scale;
+        const startX = st.flower.x + sway;
+        const startY = st.flower.y;
+
+        const wind = Math.sin(time * 1.5 + st.phase) * 12 * st.flower.scale;
+        const endX = startX + Math.cos(st.angle) * st.length + st.curveDir + wind;
+        const endY = startY + Math.sin(st.angle) * st.length;
+
+        const ctrlX = startX + Math.cos(st.angle) * (st.length * 0.5);
+        const ctrlY = startY + Math.sin(st.angle) * (st.length * 0.2);
+
+        // Garis benang sari merah tipis
+        ctx.strokeStyle = `rgba(255, 30, 50, ${st.flower.alpha * 0.6})`;
+        ctx.lineWidth = 1.1 * st.flower.scale;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+        ctx.stroke();
+
+        // Ujung serbuk sari kuning keemasan
+        ctx.fillStyle = `rgba(255, 220, 100, ${st.flower.alpha})`;
+        ctx.beginPath();
+        ctx.arc(endX, endY, 2.2 * st.flower.scale, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
